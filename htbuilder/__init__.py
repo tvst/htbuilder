@@ -47,7 +47,8 @@ Example
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+from typing import Any, Iterable, Literal
+from html import escape as _escape
 
 from .funcs import func
 from .units import unit
@@ -80,6 +81,39 @@ EMPTY_ELEMENTS = set(
         "rect",
     ]
 )
+
+
+def escape(s: str, quote: bool | Literal["'", '"'] = True):
+    """
+    Version of html.escape that allows to escape only one kind of quote.
+    """
+    result = _escape(s, quote=False)
+    if quote is True or quote == "'":
+        result = result.replace("'", "&apos;")
+    if quote is True or quote == '"':
+        result = result.replace('"', "&quot;")
+    return result
+
+
+def quote(s: str) -> str:
+    """
+    Returns an 'intelligently' quoted version of s, i.e. one that
+    chooses outer quotes according to string content.
+
+    >>> print(quote("Kim's"))
+    "Kim's"
+    >>> print(quote('"Hello", he said'))
+    '"Hello", he said'
+    >>> print(quote("Kim\'s text is \"Hello\"."))
+    "Kim's text is &quot;Hello&quot;."
+    """
+    if '"' not in s:
+        return f'"{escape(s, quote=False)}"'
+    elif "'" not in s:
+        return f"'{escape(s, quote=False)}'"
+    else:
+        dblquote = '"'
+        return f'"{escape(s, quote=dblquote)}"'
 
 
 class HtmlElement:
@@ -143,13 +177,20 @@ class HtmlElement:
         return self(children)
 
     def __str__(self) -> str:
-        children = "".join([str(c) for c in self._children])
+        children = "".join(
+            [
+                str(c) if isinstance(c, HtmlElement) else escape(str(c), quote=False)
+                for c in self._children
+            ]
+        )
 
         if self._tag is None:
             return children
 
         tag = _clean_name(self._tag)
-        attrs = " ".join([f'{_clean_name(k)}="{v}"' for k, v in self._attrs.items()])
+        attrs = " ".join(
+            [f"{_clean_name(k)}={quote(v)}" for k, v in self._attrs.items()]
+        )
 
         if self._cannot_have_children:
             if self._attrs:
