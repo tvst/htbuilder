@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from shlex import quote
 import unittest
 
 from htbuilder import (
     _my_custom_element,
     div,
+    escape,
     fragment,
     h1,
     img,
@@ -471,6 +473,34 @@ class TestHtBuilder(unittest.TestCase):
         self.assertEqual(
             dom._repr_html_(),
             normalize_whitespace("<div>Exists!</div>"),
+        )
+
+    def test_escape_all(self):
+        self.assertEqual(
+            escape('Kim\'s text is "Hello".', quote=True),
+            "Kim&apos;s text is &quot;Hello&quot;.",
+        )
+
+    def test_escape_apos(self):
+        self.assertEqual(
+            escape('Kim\'s text is "Hello".', quote="'"), 'Kim&apos;s text is "Hello".'
+        )
+
+    def test_escape_quot(self):
+        self.assertEqual(
+            escape('Kim\'s text is "Hello".', quote='"'),
+            "Kim's text is &quot;Hello&quot;.",
+        )
+
+    def test_complex_escaping(self):
+        dom = div(
+            "let ε < 0",
+            span('Hello "World"!', title="Kim's Frittenbude"),
+            title='He said: "Hello"',
+        )
+        self.assertEqual(
+            str(dom),
+            """<div title='He said: "Hello"'>let ε &lt; 0<span title="Kim's Frittenbude">Hello "World"!</span></div>""",
         )
 
 
